@@ -11,8 +11,8 @@
 
 | Check | Passed? | What I read |
 | --- | --- | --- |
-| 1. Git and GitHub |Passes | Nothing, I passes without reading, because i knew most of things. |
-| 2. The terminal | | |
+| 1. Git and GitHub |Passed | Nothing, I passes without reading, because i knew most of things. |
+| 2. The terminal |Passes |Asked Claude to explain environmental variables |
 | 3. Reading TypeScript | | |
 | 4. HTTP, JSON and APIs | | |
 | 5. SQL basics | | |
