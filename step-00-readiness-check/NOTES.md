@@ -11,7 +11,7 @@
 
 | Check | Passed? | What I read |
 | --- | --- | --- |
-| 1. Git and GitHub | | |
+| 1. Git and GitHub |Passes | Nothing, I passes without reading, because i knew most of things. |
 | 2. The terminal | | |
 | 3. Reading TypeScript | | |
 | 4. HTTP, JSON and APIs | | |
