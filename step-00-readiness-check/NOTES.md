@@ -16,7 +16,7 @@
 | 3. Reading TypeScript | | |
 | 4. HTTP, JSON and APIs |Passed | I asked claude to explain somethings like request parts, headers, the Bearer heder, and default branch. |
 | 5. SQL basics |Passed |Asked Claude to explain JOIN and GROUP BY. |
-| 6. Keeping secrets safe | | |
+| 6. Keeping secrets safe |Passed |Worked out the answers myself, asked Claude to explain .dev.vars and the Cloudflare command.|
 | 7. Working with Claude in a Claude project | | |
 
 ## Reflection
