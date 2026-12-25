@@ -14,7 +14,7 @@
 | 1. Git and GitHub |Passed | Nothing, I passes without reading, because i knew most of things. |
 | 2. The terminal |Passes |Asked Claude to explain environmental variables |
 | 3. Reading TypeScript | | |
-| 4. HTTP, JSON and APIs | | |
+| 4. HTTP, JSON and APIs |Passed | I asked claude to explain somethings like request parts, headers, the Bearer heder, and default branch. |
 | 5. SQL basics | | |
 | 6. Keeping secrets safe | | |
 | 7. Working with Claude in a Claude project | | |
