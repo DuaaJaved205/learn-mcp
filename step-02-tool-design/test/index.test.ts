@@ -35,60 +35,75 @@ it("answers only at /mcp", async () => {
 	expect(elsewhere.status).toBe(404);
 });
 
-it("greets a person by name", async () => {
-	const response = await callTool("greet", { name: "Duaa" });
-	expect(response.status).toBe(200);
-	expect(await response.json()).toMatchObject({
-		result: { structuredContent: { greeting: "Hello, Duaa! Welcome to Stockroom." } },
+type ToolResult = { isError?: boolean; content: { text: string }[] };
+
+async function resultOf(name: string, args: Record<string, unknown>): Promise<ToolResult> {
+	const response = await callTool(name, args);
+	return ((await response.json()) as { result: ToolResult }).result;
+}
+
+// Saves a note and returns the ID from the reply.
+async function saveNote(text: string): Promise<string> {
+	const result = await resultOf("create_note", { customer: "Karachi Foods", text });
+	const id = result.content[0]?.text.match(/\d{13}-[0-9a-f]{8}/)?.[0];
+	if (!id) throw new Error(`No note ID in: ${JSON.stringify(result)}`);
+	return id;
+}
+
+it("saves a note and reads it back", async () => {
+	const id = await saveNote("Called Ali, wants a price list on Friday");
+	const result = await resultOf("get_note", { id });
+	expect(JSON.parse(result.content[0]!.text)).toMatchObject({
+		id,
+		customer: "Karachi Foods",
+		kind: "other",
+		text: "Called Ali, wants a price list on Friday",
 	});
 });
 
-it("refuses an empty name", async () => {
-	const response = await callTool("greet", { name: "" });
-	// The model gets a clear error it can act on, not a crash.
-	expect(await response.json()).toMatchObject({ result: { isError: true } });
-});
-
-it("uses UTC when no timezone is given", async () => {
-	const response = await callTool("get_time", {});
-	expect(await response.json()).toMatchObject({
-		result: { structuredContent: { timezone: "UTC" } },
-	});
-});
-
-it("gives the time in the timezone asked for", async () => {
-	const response = await callTool("get_time", { timezone: "Asia/Karachi" });
-	const { result } = (await response.json()) as {
-		result: { structuredContent: { localTime: string; utcTime: string } };
+it("lists the newest note first, with only the start of its text", async () => {
+	const older = await saveNote("Older note");
+	await new Promise((resolve) => setTimeout(resolve, 5));
+	const newer = await saveNote("x".repeat(500));
+	const result = await resultOf("list_notes", { limit: 2 });
+	const { notes } = JSON.parse(result.content[0]!.text) as {
+		notes: { id: string; preview: string }[];
 	};
-	const { localTime, utcTime } = result.structuredContent;
-	// Karachi is 5 hours ahead of UTC all year.
-	const karachi = new Date(Date.parse(utcTime) + 5 * 60 * 60 * 1000);
-	expect(localTime).toContain(karachi.toISOString().slice(11, 19));
+	expect(notes.map((note) => note.id)).toEqual([newer, older]);
+	expect(notes[0]?.preview).toBe("x".repeat(80));
 });
 
-it("explains how to fix an unknown timezone", async () => {
-	const response = await callTool("get_time", { timezone: "Asia/Karachee" });
-	expect(await response.json()).toMatchObject({
-		result: {
-			isError: true,
-			content: [{ text: expect.stringContaining("Asia/Karachi") }],
-		},
-	});
+it("gives the rest of a long list through the cursor", async () => {
+	const ids = [await saveNote("One"), await saveNote("Two"), await saveNote("Three")];
+	const seen: string[] = [];
+	let cursor: string | undefined;
+	do {
+		const result = await resultOf("list_notes", { limit: 1, ...(cursor && { cursor }) });
+		const page = JSON.parse(result.content[0]!.text) as {
+			notes: { id: string }[];
+			nextCursor?: string;
+		};
+		seen.push(...page.notes.map((note) => note.id));
+		cursor = page.nextCursor;
+	} while (cursor);
+	expect(seen).toEqual(expect.arrayContaining(ids));
+	expect(new Set(seen).size).toBe(seen.length);
 });
 
-it("keeps 20 calls at once separate", async () => {
-	const names = Array.from({ length: 20 }, (_, i) => `Person ${i + 1}`);
-	// Promise.all starts every call before waiting for any reply.
-	const greetings = await Promise.all(
-		names.map(async (name) => {
-			const response = await callTool("greet", { name });
-			const { result } = (await response.json()) as {
-				result: { structuredContent: { greeting: string } };
-			};
-			return result.structuredContent.greeting;
-		}),
-	);
-	// Reply 1 must greet Person 1, reply 2 Person 2, and so on.
-	expect(greetings).toEqual(names.map((name) => `Hello, ${name}! Welcome to Stockroom.`));
+it("deletes only the note it was asked to delete", async () => {
+	const keep = await saveNote("Keep me");
+	const remove = await saveNote("Remove me");
+	await resultOf("delete_note", { id: remove });
+	expect((await resultOf("get_note", { id: remove })).content[0]?.text).toContain("not found");
+	expect((await resultOf("get_note", { id: keep })).content[0]?.text).toContain("Keep me");
+});
+
+it.each([
+	["create_note", { customer: "Karachi Foods" }],
+	["create_note", { customer: "Karachi Foods", text: "x".repeat(2001) }],
+	["create_note", { customer: "Karachi Foods", text: "Hi", kind: "phone call" }],
+	["list_notes", { limit: 51 }],
+	["get_note", { id: "the note about Ali" }],
+])("refuses a bad call to %s: %j", async (name, args) => {
+	expect((await resultOf(name, args)).isError).toBe(true);
 });
